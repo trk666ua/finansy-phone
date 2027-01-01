@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.finansy.phone">
+    <!-- интернет нужен только для кнопки «Загрузить курс НБУ» -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="@string/app" android:icon="@mipmap/ic_launcher" android:theme="@style/App"
+        android:allowBackup="false" android:supportsRtl="false" android:hardwareAccelerated="true">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

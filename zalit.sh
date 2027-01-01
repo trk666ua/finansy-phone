@@ -6,13 +6,14 @@ set -euo pipefail
 
 repo="finansy-phone"
 cd "$(dirname "${BASH_SOURCE[0]}")"
-files=(index.html sw.js manifest.webmanifest icon-180.png icon-192.png icon-512.png README.md zalit.sh)
+files=(index.html sw.js manifest.webmanifest icon-180.png icon-192.png icon-512.png README.md zalit.sh apk.sh)
+android=(android/AndroidManifest.xml android/VERSION android/finansy-unsigned.apk android/build.sh android/assets android/res android/src android/tools)
 
 for c in git gh; do
   command -v "$c" >/dev/null || { echo "Нет программы $c. Установите: sudo pacman -S --needed git github-cli"; exit 1; }
 done
 gh auth status >/dev/null 2>&1 || { echo "Вы не вошли в GitHub. Выполните: gh auth login"; exit 1; }
-for f in "${files[@]}"; do [[ -f "$f" ]] || { echo "Нет файла $f. Распакуйте архив заново."; exit 1; }; done
+for f in "${files[@]}" "${android[@]}"; do [[ -e "$f" ]] || { echo "Нет файла $f. Распакуйте архив заново."; exit 1; }; done
 
 login="$(gh api user --jq .login)"
 id="$(gh api user --jq .id)"
@@ -37,7 +38,7 @@ fi
 
 # добавляем только файлы из списка: посторонние (например, копия JSON) не уйдут
 touch .nojekyll
-git add -- "${files[@]}" .nojekyll
+git add -- "${files[@]}" "${android[@]}" .nojekyll
 if git diff --cached --quiet; then
   echo "Изменений нет, на сайте уже эта версия."
 else
