@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://bank.gov.ua; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://bank.gov.ua https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Финансы"><meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -89,6 +89,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;c
 .chg .cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;width:100%;padding:10px 14px;border-top:1px solid var(--ln)}.chg .cr:first-child{border-top:0}.chg .cr small{grid-column:1/-1;text-align:left}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 24px}.cmp>button{display:block;width:100%;padding:12px 14px;border-bottom:1px solid var(--ln)}.cmp b{font-weight:550}.cl{display:grid;grid-template-columns:86px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:14px;margin-top:6px}.cl>span:first-child{overflow-wrap:anywhere}.cl>span:last-child{text-align:right;font-variant-numeric:tabular-nums}
 .sec+.cols{margin-top:18px}.chart{position:relative;touch-action:pan-y;margin:8px 14px;min-height:60px}.chart svg{display:block;width:100%;height:200px;stroke:none}.chart text{fill:var(--mut);font-size:13px}.chart text.v{fill:var(--ink);font-weight:600;font-size:14px}.chart .grid{stroke:var(--ln)}.chart .ln{fill:none;stroke:var(--ac);stroke-width:2}.chart .pt{fill:var(--ac);stroke:var(--bg);stroke-width:2}.chart .cross{stroke:var(--mut)}.tip{position:absolute;top:0;background:var(--ink);color:var(--bg);border-radius:8px;padding:4px 10px;font-size:14px;pointer-events:none;max-width:100%}.sec>.fld{margin-inline:14px}.sec>.cmp+.mut,.sec>.bars+.mut{padding-top:6px}
+.syo{margin:0 0 14px;padding-left:22px}.syo li{margin:6px 0}.syp{display:grid;gap:4px;margin-top:14px}.syp small{color:var(--mut,inherit);opacity:.8;margin:0 2px 12px}
 /* телефон */
 button,a,label,input,select{touch-action:manipulation}button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#app{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}input,select,textarea{-webkit-appearance:none;appearance:none}input[type=checkbox]{-webkit-appearance:auto;appearance:auto}
 @media(max-width:899px){#app{padding-top:env(safe-area-inset-top,0px)}.kb #nav,.kb #fab,.nofab #fab{visibility:hidden}.ttl{gap:8px;padding-bottom:12px}.blk{margin-bottom:12px}.blk h2 button{min-height:52px}.sum{font-size:21px}.row{min-height:44px;padding-block:8px}.total{margin:2px 0 14px;padding:18px 20px 16px}.sec{margin:12px 0 14px}.lst{margin-inline:-8px}}
@@ -709,9 +710,9 @@ function save(fn) {                      // записать, не перери�
   syncDisk(); const N = structuredClone(S); fn(N);
   const e = check(N); if (e) err(e);
   if (!N.settings.since && !isEmpty(N)) N.settings.since = today();
-  N.rev++;
+  N.rev++; const was = S;
   if (storeOK) { const raw = JSON.stringify(N); try { store.set(raw); lastRaw = raw; } catch { err('Браузер не смог сохранить данные: нет места. Сделайте копию JSON в настройках.'); } }
-  S = N; LB = null;
+  S = N; LB = null; syTouch(was, N);
 }
 function commit(fn, msg) { save(fn); render(); if (msg) toast(msg); }
 const attempt = f => { try { f(); return true; } catch (e) { toast(e.message, true); return false; } };
@@ -751,6 +752,7 @@ function alerts(T) {
   if (!storeOK) al('<b>Браузер не разрешает сохранять данные.</b> После закрытия страницы они пропадут. Отключите режим инкогнито или откройте страницу в другом браузере.', '', 'bad');
   if (saveErr) al(`<b>Данные не записались в файл:</b> ${esc(saveErr)}. Не закрывайте программу, сначала скачайте копию.`, btn('xjson', 'Скачать копию'), 'bad');
   if (U.loadErr) al(`<b>Сохранённые данные не читаются:</b> ${esc(U.loadErr)}. Исходник отложен, его можно скачать.`, btn('broken', 'Скачать исходник'), 'bad');
+  const sy = syAlert(); if (sy) al(...sy);
   for (const u of upcoming(S, t, T)) al(`<b>${esc(u.name)}</b> ${fmt(u.a, u.cur)} — ${u.date === t ? 'платёж сегодня' : 'срок был ' + dmy(u.date)}`,
     btn('due', 'Подтвердить', 'pri', `data-k="${u.kind}" ${did(u.id)} data-d="${u.date}"`) + (u.kind === 'sub' ? btn('skip', 'Пропустить', '', `${did(u.id)} data-d="${u.date}"`) : ''), 'due');
   for (const b of S.assets) if (b.kind === 'bond') for (const w of bondPlan(S, b, T.L).rows) if (w.st === 'due') al(`<b>${esc(b.name)}</b>: ${w.k === 'c' ? 'проценты' : 'погашение'} ${w.a == null ? '' : fmt(w.a, b.cur, true)} — ${w.d === t ? 'сегодня' : dmy(w.d)}`,
@@ -761,15 +763,15 @@ function alerts(T) {
   if (T.noPrice.length) al(`Нет текущей цены: ${T.noPrice.map(s => esc(s.name)).join(', ')}. В общую сумму не вошло.`, '', 'warn');
   for (const b of budgets(t.slice(0, 7))) if (b.p >= 80) al(`${esc(b.name)}: ${b.p}% лимита, ${fmt(b.v)} из ${fmt(b.lim)}`, '', b.p >= 100 ? 'bad' : 'warn');
   const own = ['accounts', 'goals', 'debts', 'assets', 'ops'].some(k => S[k].some(e => !e.demo)), b = S.settings.backup, s = S.settings.since;
-  if (own && storeOK && (b ? dayN(t) - dayN(b) > 30 : s && dayN(t) - dayN(s) > 7)) al(b ? `Последняя копия — ${dmy(b)}. Данные есть только ${HERE}.` : `Резервной копии ещё нет. Данные есть только ${HERE}.`, btn('xjson', 'Скачать копию'), 'warn');
+  if (own && storeOK && (b ? dayN(t) - dayN(b) > 30 : s && dayN(t) - dayN(s) > 7)) al(b ? `Последняя копия — ${dmy(b)}.${Y ? '' : ` Данные есть только ${HERE}.`}` : `Резервной копии ещё нет.${Y ? '' : ` Данные есть только ${HERE}.`}`, btn('xjson', 'Скачать копию'), 'warn');
   if (hasDemo(S)) al('Загружен пример, числа ненастоящие.', btn('dropdemo', 'Удалить пример'));
   return A.join('');
 }
 function viewHome() {
   const T = totals(S), M = monthDue(S, T);
   if (isEmpty(S)) return `${!storeOK || U.loadErr || inBrowser() ? `<div class="alerts">${alerts(T)}</div>` : ''}<div class="hello"><h1>Пока пусто</h1><p>Добавьте первую карту или наличные — остальное посчитается само. Можно сначала посмотреть на примере.</p>
-    <div class="acts">${btn('sheet', 'Добавить счёт', 'pri', 'data-n="accF"')}${btn('demo', 'Загрузить пример')}${btn('import', 'Восстановить из копии')}</div>
-    <p class="mut">Данные хранятся только ${HERE} и никуда не отправляются. Другие устройства их не видят: перенести можно файлом JSON.</p></div>`;
+    <div class="acts">${btn('sheet', 'Добавить счёт', 'pri', 'data-n="accF"')}${btn('demo', 'Загрузить пример')}${btn('import', 'Восстановить из копии')}${syBtn()}</div>
+    <p class="mut">${syLine(`Данные хранятся только ${HERE} и никуда не отправляются. Другие устройства их не видят: перенести можно файлом JSON${SYNCS ? ' или включить синхронизацию' : ''}.`)}</p></div>`;
   const D = k => T.debts.filter(x => x.e.kind === k && x.v > 0);
   const own = T.acc.filter(a => !a.e.archived || a.own), used = T.acc.filter(a => a.used);
   const fx = Object.entries(T.fx).map(([c, v]) => `(${fmt(v, c)})`).join(' ');
@@ -1335,8 +1337,8 @@ const FORMS = {
       const ar = S.accounts.filter(a => a.archived);
       return chips('Тема', 'theme', S.settings, [['auto', 'Как в системе'], ['light', 'Светлая'], ['dark', 'Тёмная']]).replaceAll('data-a="chip"', 'data-a="theme"') +
         `<label class="sw"><input type="checkbox" id="owed2" data-set="owed" ${S.settings.owed ? 'checked' : ''}><span>Включать «Мне должны» в общую сумму</span></label>` +
-        row('Курсы валют', '', { sub: rateLine(), a: 'sheet', d: 'data-n="rates"' }) + row('Категории и лимиты', '', { a: 'sheet', d: 'data-n="cats"' }) +
-        `<section class="sec"><h2>Данные</h2><p>${NAT ? `Всё хранится в файле <code>${esc(NAT.path)}</code>. Раз в день перед первым изменением прошлая версия сама сохраняется рядом, в папке <code>backups</code>. Это тот же диск, поэтому иногда кладите копию и в другое место. С телефоном данные <b>не синхронизируются</b>: перенести их можно копией JSON.` : PHONE ? 'Всё хранится только в этом приложении на телефоне. С компьютером данные <b>не синхронизируются</b>: перенести их можно копией JSON. Если удалить иконку приложения, записи пропадут, поэтому делайте копию и сохраняйте её в «Файлы».' : 'Всё хранится только в этом браузере на этом устройстве. Телефон и компьютер <b>не синхронизируются</b>: перенести данные можно копией JSON. Если очистить данные сайта в браузере, записи пропадут, поэтому делайте копию.'}</p><p class="mut">${S.settings.backup ? 'Последняя копия: ' + dmy(S.settings.backup) : 'Копий ещё не было'}. Операций: ${S.ops.length}.</p>
+        row('Курсы валют', '', { sub: rateLine(), a: 'sheet', d: 'data-n="rates"' }) + row('Категории и лимиты', '', { a: 'sheet', d: 'data-n="cats"' }) + syRow() +
+        `<section class="sec"><h2>Данные</h2><p>${NAT ? `Всё хранится в файле <code>${esc(NAT.path)}</code>. Раз в день перед первым изменением прошлая версия сама сохраняется рядом, в папке <code>backups</code>. Это тот же диск, поэтому иногда кладите копию и в другое место. ${syLine('С телефоном данные <b>не синхронизируются</b>: перенести их можно копией JSON или включить синхронизацию.')}` : PHONE ? `Всё хранится в этом приложении на телефоне. ${syLine('С компьютером данные <b>не синхронизируются</b>: перенести их можно копией JSON или включить синхронизацию.')} Если удалить иконку приложения, записи с телефона пропадут, поэтому иногда делайте копию и сохраняйте её в «Файлы».` : 'Всё хранится только в этом браузере на этом устройстве. Телефон и компьютер <b>не синхронизируются</b>: перенести данные можно копией JSON. Если очистить данные сайта в браузере, записи пропадут, поэтому делайте копию.'}</p><p class="mut">${S.settings.backup ? 'Последняя копия: ' + dmy(S.settings.backup) : 'Копий ещё не было'}. Операций: ${S.ops.length}.</p>
         <div class="acts">${btn('xjson', 'Скачать копию JSON', 'pri')}${btn('import', 'Загрузить копию')}${btn('xcsv', 'Операции в CSV')}</div></section>` +
         (ar.length ? `<section class="sec"><h2>Счета в архиве</h2>${ar.map(a => row(esc(a.name), fmt(bal('a:' + a.id), a.cur), { dot: a.color, a: 'sheet', d: `data-n="acc" ${did(a.id)}` })).join('')}</section>` : '') +
         `<div class="acts">${hasDemo(S) ? btn('dropdemo', 'Удалить пример') : isEmpty(S) ? btn('demo', 'Загрузить пример') : ''}${btn('wipe', 'Стереть все данные', 'dang')}</div>`;
@@ -1450,7 +1452,7 @@ const A = {
   nbupaste: () => { const f = top().f; attempt(() => { applyNBU(f.paste, f); f.paste = ''; f.pasteOpen = false; }); renderSheet(); },
   demo: () => attempt(() => commit(N => addDemo(N), 'Пример загружен')),
   dropdemo: async () => { const mine = S.ops.filter(o => !o.demo && refsOf(o).some(r => refOf(S, r)?.demo)).length; if (await ask('Удалить пример?', mine ? `Вместе с ним удалятся ${plur(mine, 'ваша операция', 'ваши операции', 'ваших операций')} по счетам из примера.` : 'Ваши собственные записи останутся.', 'Удалить') && attempt(() => commit(N => dropDemo(N), 'Пример удалён'))) close(true); },
-  wipe: async () => { if (await ask('Стереть все данные?', 'Счета, операции, долги и настройки удалятся. ' + (NAT ? 'Автоматические копии в папке backups останутся, их при желании удалите сами.' : 'Вернуть их будет нельзя. Сначала скачайте копию JSON.'), 'Стереть всё') && attempt(() => commit(N => { const r = N.rev; for (const k in N) delete N[k]; Object.assign(N, blank(), { rev: r }); }, 'Данные стёрты'))) { try { localStorage.removeItem(KEY + '.broken'); } catch { } U.loadErr = null; close(true); go('home'); } },
+  wipe: async () => { if (await ask('Стереть все данные?', 'Счета, операции, долги и настройки удалятся. ' + (NAT ? 'Автоматические копии в папке backups останутся, их при желании удалите сами.' : 'Вернуть их будет нельзя. Сначала скачайте копию JSON.'), 'Стереть всё') && attempt(() => commit(N => { const r = N.rev; for (const k in N) delete N[k]; Object.assign(N, blank(), { rev: r }); }, 'Данные стёрты'))) { syReplaced(); try { localStorage.removeItem(KEY + '.broken'); } catch { } U.loadErr = null; close(true); go('home'); } },
   xjson: async () => { const t = today(); if (await saveFile(`finansy-${t}.json`, JSON.stringify({ ...S, settings: { ...S.settings, backup: t } }, null, 1), 'application/json')) attempt(() => commit(N => { N.settings.backup = t; }, 'Копия готова')); },
   xcsv: () => saveFile(`operacii-${today()}.csv`, csv(), 'text/csv'),
   broken: () => saveFile('finansy-ishodnik.json', (NAT ? NAT.broken : localStorage.getItem(KEY + '.broken')) || '', 'application/json'),
@@ -1484,7 +1486,7 @@ async function saveFile(name, text, type) {
 $('#file').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return; let N;
   try { if (file.size > 3e7) err('файл слишком большой'); let x; const t = await file.text(); try { x = JSON.parse(t); } catch { err('это не файл JSON'); } N = normalize(x); } catch (x) { return void ask('Копия не загружена', `Причина: ${x.message}. Текущие данные не изменились.`, null); }
-  if (await ask('Заменить данные копией?', `В файле: ${plur(N.accounts.length, 'счёт', 'счёта', 'счетов')}, ${plur(N.ops.length, 'операция', 'операции', 'операций')}, общая сумма ${fmt(totals(N).total)}. ${isEmpty(S) ? '' : 'Всё, что сейчас в приложении, будет заменено.'}`, 'Заменить') && attempt(() => commit(M => { const r = M.rev; for (const k in M) delete M[k]; Object.assign(M, N, { rev: Math.max(r, N.rev) }); }, 'Копия загружена'))) { U.loadErr = null; close(true); go('home'); }
+  if (await ask('Заменить данные копией?', `В файле: ${plur(N.accounts.length, 'счёт', 'счёта', 'счетов')}, ${plur(N.ops.length, 'операция', 'операции', 'операций')}, общая сумма ${fmt(totals(N).total)}. ${isEmpty(S) ? '' : 'Всё, что сейчас в приложении, будет заменено.'}`, 'Заменить') && attempt(() => commit(M => { const r = M.rev; for (const k in M) delete M[k]; Object.assign(M, N, { rev: Math.max(r, N.rev) }); }, 'Копия загружена'))) { syReplaced(); U.loadErr = null; close(true); go('home'); }
 });
 
 /* --- вопросы и сообщения внутри страницы --- */
@@ -1766,6 +1768,268 @@ function drawAll() {
   if (b) { const x = PM.get(U.item), end = monthEnd(U.month); if (x) lineChart(b, x.rows.filter(w => w.d <= end).slice(0, 24).reverse().map(w => ({ v: w.p, x: w.d.slice(8) + '.' + w.d.slice(5, 7), tip: `${dmy(w.d)}, ${w.shop}: ${fmt(w.p)}` })), v => fmt(Math.round(v)), x.name); }
 }
 
+/* ===== ОБЪЕДИНЕНИЕ ЗАПИСЕЙ ДВУХ УСТРОЙСТВ =====
+   Каждая запись сравнивается с последней общей версией (base: ключ → отпечаток), поэтому видно,
+   где её добавили, изменили или удалили. Остатки не сливаются: они всегда считаются из операций. */
+const SYNC_V = 1;                       // увеличить, если в данных появятся новые поля
+const COLL = ['accounts', 'goals', 'assets', 'debts', 'subs', 'cats', 'ops', 'list', 'wishes'];
+const REFC = { a: 'accounts', g: 'goals', d: 'debts', s: 'assets' };
+function flat(S) {
+  const M = new Map();
+  for (const c of COLL) for (const e of S[c]) M.set(c + '/' + e.id, e);
+  for (const c of ['USD', 'EUR']) for (const r of S.rates[c]) M.set('rates/' + c + '/' + r.d, r);
+  for (const k in S.budgets) M.set('budgets/' + k, S.budgets[k]);
+  M.set('set/owed', S.settings.owed); M.set('set/shop', S.shop); if (S.settings.wishAcc != null) M.set('set/wishAcc', S.settings.wishAcc);
+  return M;
+}
+function finger(v) {                    // короткий отпечаток записи (cyrb53)
+  const s = JSON.stringify(v); let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+const fingers = S => { const r = {}; for (const [k, v] of flat(S)) r[k] = finger(v); return r; };
+const sameF = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]); };
+// один и тот же платёж, подтверждённый на двух устройствах: второй раз деньги не считаем
+function samePay(o) {
+  return o.sub && o.due ? ['sub', o.sub, o.due].join() : o.cp && o.due ? ['cp', o.cp, o.due].join() : o.debt && o.due ? ['debt', o.debt, o.due, o.p].join()
+    : o.t === 'adjust' ? ['adj', o.ref, o.date, o.a].join() : o.t === 'assetsell' ? ['sell', o.asset, o.date, o.qty, o.price].join() : null;
+}
+function joinBoth(win, other, k) {      // пропущенные даты и цены актива не теряем, даже если запись меняли на обоих
+  const r = { ...win };
+  if (Array.isArray(win.skip) && Array.isArray(other.skip)) r.skip = [...new Set([...win.skip, ...other.skip])].sort();
+  if (k.startsWith('assets/')) { const d = new Set(win.prices.map(p => p.d)); r.prices = [...win.prices, ...other.prices.filter(p => !d.has(p.d))]; }
+  return r;
+}
+/** L и R должны быть пропущены через normalize. Ошибка — если записи вместе не сходятся. */
+function mergeStates(L, R, base, modL = {}, modR = {}) {
+  const l = flat(L), r = flat(R), M = new Map(), mod = {}, newer = k => (modL[k] || 0) > (modR[k] || 0);
+  for (const k of new Set([...r.keys(), ...l.keys()])) {
+    const a = l.get(k), b = r.get(k), fa = l.has(k) ? finger(a) : null, fb = r.has(k) ? finger(b) : null, was = base?.[k] ?? null;
+    let v, t;
+    if (fa === fb) { v = b; t = Math.max(modL[k] || 0, modR[k] || 0); }
+    else if (fa === was) { v = b; t = modR[k]; }        // изменили или удалили только там
+    else if (fb === was) { v = a; t = modL[k]; }        // только здесь
+    else if (fa === null) { v = b; t = modR[k]; }       // здесь удалили, там поправили: правка важнее
+    else if (fb === null) { v = a; t = modL[k]; }
+    else { const mine = newer(k); v = mine ? a : b; t = Math.max(modL[k] || 0, modR[k] || 0); if (typeof v === 'object') v = joinBoth(v, mine ? b : a, k); }
+    if (v !== undefined) { M.set(k, v); if (t) mod[k] = t; }
+  }
+  // операция осталась, а её счёт или долг на другом устройстве удалили: возвращаем его вместе с историей
+  for (let again = true; again;) {
+    again = false;
+    for (const [k, o] of [...M]) if (k.startsWith('ops/')) for (const ref of refsOf(o)) {
+      const e = REFC[ref[0]] + '/' + ref.slice(2); if (M.has(e)) continue; const from = l.has(e) ? l : r; if (!from.has(e)) continue;
+      M.set(e, from.get(e)); again = true; for (const [q, x] of from) if (q.startsWith('ops/') && !M.has(q) && refsOf(x).includes(ref)) M.set(q, x);
+    }
+  }
+  const fresh = (x, y) => [...x].filter(([k, o]) => k.startsWith('ops/') && !y.has(k) && base?.[k] == null && M.has(k) && samePay(o));
+  const there = new Map(); let dup = 0; for (const [, o] of fresh(r, l)) { const p = samePay(o); there.set(p, (there.get(p) || 0) + 1); }
+  for (const [k, o] of fresh(l, r)) { const p = samePay(o), n = there.get(p); if (n) { there.set(p, n - 1); M.delete(k); delete mod[k]; dup++; } }
+  // первое соединение: пустая «Карта желаний», созданная на каждом устройстве сама, нужна одна
+  const wl = l.get('set/wishAcc'), wr = r.get('set/wishAcc');
+  if (!base && wl && wr && wl !== wr && !byId(L.accounts, wl)?.open && ![...M].some(([k, o]) => k.startsWith('ops/') && refsOf(o).includes('a:' + wl))) { M.delete('accounts/' + wl); M.set('set/wishAcc', wr); }
+
+  const N = blank(); N.cats = []; N.rev = Math.max(L.rev, R.rev) + 1;
+  for (const [k, v] of M) {
+    const [c, i, d] = k.split('/');
+    if (c === 'rates') N.rates[i].push(v); else if (c === 'budgets') N.budgets[i] = v; else if (c !== 'set') N[c].push(v); else if (i === 'shop') N.shop = v;
+  }
+  const since = [L.settings.since, R.settings.since].filter(Boolean).sort()[0] || null;
+  N.settings = { ...L.settings, owed: M.get('set/owed'), wishAcc: M.get('set/wishAcc') ?? null, since };
+  const S = normalize(N), f = fingers(S), fl = fingers(L);
+  return { S, mod, dup, f, sameL: sameF(f, fl), sameR: sameF(f, fingers(R)), lost: Object.keys(fl).some(k => f[k] !== fl[k]) };
+}
+/* ===== СИНХРОНИЗАЦИЯ =====
+   Записи шифруются здесь (AES-256-GCM, ключ из пароля через PBKDF2) и только потом уходят
+   в закрытый репозиторий GitHub владельца. Сам пароль нигде не хранится. */
+const SYREPO = 'finansy-dannye', SYFILE = 'zapisi.fin', SYIT = 600000, SYAAD = new TextEncoder().encode('finansy-sync-1');
+const SYNCS = (!!NAT !== !!window.finPhone) && !!window.crypto?.subtle && typeof CompressionStream === 'function';   // программа на ноутбуке или страница на телефоне
+const SYKEY = KEY + '.sync', SYOLD = KEY + '.before';
+const SYLINK = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: NAT ? 'finansy-noutbuk' : 'finansy-telefon', description: 'Личные финансы: синхронизация', expires_in: '366', contents: 'write' });
+let Y = null, syBusy = false, syTimer = 0, sySaid = '';
+const syErr = (k, m) => Object.assign(new Error(m), { k });
+const syWait = ms => new Promise(r => setTimeout(r, ms));
+function sySave() {
+  const t = Y ? JSON.stringify(Y) : null;
+  if (NAT) return void nat({ op: 'syncset', data: t }).then(x => { if (x.err) toast('Настройки синхронизации не сохранились: ' + x.err, true); }).catch(() => { });
+  try { t ? localStorage.setItem(SYKEY, t) : localStorage.removeItem(SYKEY); } catch { try { localStorage.removeItem(SYOLD); localStorage.setItem(SYKEY, t); } catch { toast('На телефоне нет места для настроек синхронизации', true); } }
+}
+
+/* --- байты, шифр --- */
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+const unb = s => Uint8Array.from(atob(String(s).replace(/\s/g, '')), c => c.charCodeAt(0));
+const pipe = async (u, z) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(z)).arrayBuffer());
+async function syDerive(pass, salt, it) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: it }, k, 256));
+}
+const syKeyOf = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function syLock(N, mod) {
+  const live = flat(N), old = Date.now() - 90 * 864e5, m = {}; for (const k in mod) if (live.has(k) && mod[k] > old) m[k] = mod[k];
+  const { owed, wishAcc, since } = N.settings, text = JSON.stringify({ v: SYNC_V, mod: m, data: { ...N, settings: { owed, wishAcc, since } } });
+  const iv = crypto.getRandomValues(new Uint8Array(12)), z = await pipe(new TextEncoder().encode(text), new CompressionStream('gzip'));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: SYAAD }, await syKeyOf(unb(Y.key)), z));
+  return JSON.stringify({ fin: 1, it: Y.it, salt: Y.salt, iv: b64(iv), data: b64(c) });
+}
+function syHead(text) {
+  let h; try { h = JSON.parse(text); } catch { } if (!h || !h.salt || !h.iv || !h.data || !Number.isInteger(h.it)) throw syErr('bad', `Файл ${SYFILE} на GitHub повреждён`);
+  if (h.fin !== 1) throw syErr('old', 'Записи сохранены более новой версией программы. Обновите программу на этом устройстве');
+  if (h.it < 100000 || h.it > 5e6) throw syErr('bad', `Файл ${SYFILE} на GitHub повреждён`); return h;
+}
+async function syOpen(h, key) {
+  let z; try { z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb(h.iv), additionalData: SYAAD }, await syKeyOf(key), unb(h.data)); } catch { throw syErr('pass', 'Пароль не подошёл'); }
+  const x = JSON.parse(new TextDecoder().decode(await pipe(new Uint8Array(z), new DecompressionStream('gzip'))));
+  if (x.v > SYNC_V) throw syErr('old', 'Записи сохранены более новой версией программы. Обновите программу на этом устройстве');
+  return { S: normalize(x.data), mod: x.mod || {} };
+}
+
+/* --- GitHub: страница на телефоне обращается сама, на ноутбуке это делает finansy.py --- */
+async function syGH(token, method, path, body) {
+  let s, j = null;
+  if (NAT) { const x = await nat({ op: 'gh', method, path, token, body: body ? JSON.stringify(body) : null }); if (x.err) throw syErr('net', x.err); s = x.s; try { j = JSON.parse(x.t); } catch { } }
+  else {
+    let r; try {
+      r = await fetch('https://api.github.com' + path, { method, cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(25000), body: body ? JSON.stringify(body) : undefined,
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } }); s = r.status; j = await r.json().catch(() => null);
+    } catch { throw syErr('net', 'Нет связи с GitHub'); }
+  }
+  if (s === 401) throw syErr('auth', 'GitHub не принял ключ: он неверный или его срок закончился');
+  if (s === 429 || s === 403 && /rate limit/i.test(j?.message || '')) throw syErr('net', 'GitHub просит подождать, попробую позже');
+  if (s === 403) throw syErr('auth', method === 'GET' ? `Ключу не разрешено читать ${SYREPO}` : 'Ключу не разрешено записывать: нужно право Contents → Read and write');
+  if (s >= 500) throw syErr('net', 'GitHub сейчас не работает, попробую позже');
+  return { s, j };
+}
+async function syPull(token, repo) {
+  const { s, j } = await syGH(token, 'GET', `/repos/${repo}/contents/${SYFILE}`); if (s === 404) return null;
+  if (s !== 200 || !j?.sha) throw syErr('bad', 'Неожиданный ответ GitHub: ' + s);
+  let c = j.content; if (j.encoding !== 'base64' || !c) { const b = await syGH(token, 'GET', `/repos/${repo}/git/blobs/${j.sha}`); c = b.j?.content; if (!c) throw syErr('bad', 'Файл на GitHub не читается'); }
+  return { sha: j.sha, h: syHead(new TextDecoder().decode(unb(c))) };
+}
+
+/* --- обмен --- */
+// пока человек заполняет форму или печатает, записи под ним не меняем
+const syIdle = () => $('#ask').hidden && U.sheets.every(s => s.n === 'settings' || s.n === 'sync') && !/INPUT|TEXTAREA|SELECT/.test($('#view').contains(document.activeElement) ? document.activeElement.tagName : '');
+function sySoon(ms = 2500) { if (!Y || Y.pause) return; clearTimeout(syTimer); syTimer = setTimeout(() => sync(), ms); }
+function syTouch(A, B) {                // вызывается при каждом сохранении: что и когда изменилось здесь
+  if (!Y) return; const a = flat(A), b = flat(B), t = Date.now(); let n = 0;
+  for (const [k, v] of b) if (!a.has(k) || a.get(k) !== v && JSON.stringify(a.get(k)) !== JSON.stringify(v)) { Y.mod[k] = t; n++; }
+  for (const k of a.keys()) if (!b.has(k)) { delete Y.mod[k]; n++; }
+  if (n) { Y.dirty = true; sySave(); sySoon(); }
+}
+function syReplaced() {                 // данные стёрли или загрузили из копии: сам ничего не решаю, спрошу
+  if (!Y) return; clearTimeout(syTimer); Object.assign(Y, { base: null, pend: null, pause: true, err: null }); sySave(); toast('Синхронизация приостановлена: выберите, какие записи оставить');
+}
+async function syKeepOld() {            // на случай, если после обмена чего-то не хватит
+  if (NAT) { const x = await nat({ op: 'before' }); if (x.err) throw syErr('bad', x.err); return; }
+  try { localStorage.setItem(SYOLD, lastRaw || ''); } catch { try { localStorage.removeItem(SYOLD); } catch { } }
+}
+const syShow = () => { if (syIdle()) render(); };
+async function sync(hand) {
+  if (!Y || Y.pause) return; if (syBusy) return sySoon();
+  if (hasDemo(S)) { if (hand) toast('Сначала удалите пример', true); return; }
+  if (!syIdle()) { if (hand) toast('Обменяюсь, когда закроете форму'); return sySoon(5000); }
+  syBusy = true; const me = Y; if (hand) syShow();
+  try {
+    for (let i = 0; ; i++) {
+      const got = await syPull(me.token, me.repo); let R = null;
+      if (got) { if (got.h.salt !== me.salt || got.h.it !== me.it) throw syErr('pass', 'На GitHub записи с другим паролем. Отключите синхронизацию и подключите заново'); R = await syOpen(got.h, unb(me.key)); }
+      if (Y !== me || me.pause) return; if (!syIdle()) { sySoon(5000); return; }
+      // дальше до записи на диск без пауз, чтобы не потерять то, что введут в это время
+      syncDisk(); const L = normalize(S); let N = L, f, mod = me.mod;
+      if (R) {
+        const fr = fingers(R.S); if (me.pend && sameF(fr, me.pend)) me.base = me.pend;
+        let m; try { m = mergeStates(L, R.S, me.base, me.mod, R.mod); } catch (e) { throw syErr('mix', `Записи с двух устройств не сходятся: ${e.message}`); }
+        ({ f, mod } = m); N = m.S;
+        if (!m.sameL) {
+          if (m.lost) { const was = S; await syKeepOld(); if (Y !== me || S !== was || !syIdle()) { sySoon(1000); return; } }
+          const raw = JSON.stringify(N); try { store.set(raw); } catch { throw syErr('bad', 'На устройстве нет места для записей'); } lastRaw = raw; S = N; LB = null; render();
+          if (m.dup) toast(`Один и тот же платёж записан на двух устройствах (${m.dup}). Оставлен один.`); else if (L.ops.length !== N.ops.length || hand) toast('Получены записи с другого устройства');
+        }
+        me.base = fr; me.mod = mod; me.pend = null;
+        if (m.sameR) { me.base = f; me.dirty = false; break; }
+      } else f = fingers(N);
+      me.pend = f; me.dirty = false; sySave();
+      let p; try { p = await syGH(me.token, 'PUT', `/repos/${me.repo}/contents/${SYFILE}`, { message: 'Обновление записей', content: b64(new TextEncoder().encode(await syLock(N, mod))), ...(got ? { sha: got.sha } : {}) }); } catch (e) { me.dirty = true; throw e; }
+      if (p.s === 200 || p.s === 201) { me.base = f; me.pend = null; break; }
+      me.dirty = true; if (p.s === 404) throw syErr('auth', `Репозиторий ${SYREPO} не найден или ключу он не открыт`);
+      if (p.s !== 409 && p.s !== 422 || i >= 4) throw syErr('net', 'GitHub не принял записи (' + p.s + '), попробую позже');
+      await syWait(700 * (i + 1) + Math.random() * 600);       // другое устройство успело раньше: берём его записи и повторяем
+    }
+    me.at = Date.now(); me.err = null; if (hand) toast('Синхронизировано');
+  } catch (e) { me.err = { k: e.k || 'bad', m: e.message }; if (hand) toast(e.message, true); if (e.k === 'net') sySoon(60000); }
+  finally { syBusy = false; if (Y === me) { sySave(); if (me.dirty && !me.err) sySoon(); const w = JSON.stringify([me.err, me.pause]); if (w !== sySaid || U.sheets.length) { sySaid = w; syShow(); } } }
+}
+
+/* --- экран --- */
+const syWhen = t => { const d = new Date(t), i = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), h = p2(d.getHours()) + ':' + p2(d.getMinutes()); return i === today() ? 'сегодня в ' + h : dmy(i) + ' в ' + h; };
+const syState = () => !Y ? 'Выключена' : Y.pause ? 'Приостановлена: выберите, какие записи оставить' : hasDemo(S) ? 'Ждёт: удалите пример' : syBusy ? 'Идёт обмен…' : Y.err ? Y.err.m : Y.at ? 'Последний обмен ' + syWhen(Y.at) : 'Ещё не было';
+const syLine = was => SYNCS && Y ? 'Копия записей хранится в вашем закрытом репозитории GitHub, в зашифрованном виде.' : was;
+const syRow = () => SYNCS ? row('Синхронизация', '', { sub: esc(syState()), a: 'sheet', d: 'data-n="sync"' }) : '';
+const syBtn = () => SYNCS ? btn('sheet', Y ? 'Синхронизация' : 'Подключить синхронизацию', '', 'data-n="sync"') : '';
+function syAlert() {
+  if (!Y) return null; const b = btn('sheet', 'Открыть', '', 'data-n="sync"');
+  if (Y.pause) return ['<b>Синхронизация приостановлена.</b> Выберите, какие записи оставить.', b, 'warn'];
+  if (Y.err && Y.err.k !== 'net') return [`<b>Синхронизация не работает:</b> ${esc(Y.err.m)}.`, b, 'bad'];
+  if (Y.dirty && Y.at && Date.now() - Y.at > 2 * 864e5) return [`Записи не отправлялись с ${syWhen(Y.at)}: нет связи с GitHub.`, b, 'warn']; return null;
+}
+const sySum = x => `${plur(x.accounts.length, 'счёт', 'счёта', 'счетов')}, ${plur(x.ops.length, 'операция', 'операции', 'операций')}, общая сумма ${fmt(totals(x).total)}`;
+const pw = (l, k, f, hint) => inp(l, k, f, { type: f.see ? 'text' : 'password', hint });
+FORMS.sync = {
+  title: () => 'Синхронизация', init: () => ({ token: '', pass: '', pass2: '', st: '', msg: '' }),
+  body(f) {
+    const note = f.msg ? `<p class="note">${esc(f.msg)}</p>` : '';
+    if (f.st === 'pick' || Y?.pause) {
+      if (!f.R) return `<p>После замены данных нужно решить, какие записи главные.</p>${note}${btn('sylook', f.busy ? 'Загружаю…' : 'Посмотреть, что на GitHub', 'pri wide')}<div class="acts">${btn('syoff', 'Отключить синхронизацию')}</div>`;
+      return `<p>Записи есть в двух местах:</p>` + row('На этом устройстве', '', { sub: sySum(S) }) + row('На GitHub', '', { sub: sySum(f.R) }) + note +
+        `<div class="syp">${btn('sypick', 'Взять записи с GitHub', 'pri wide', 'data-v="cloud"')}<small>Записи на этом устройстве заменятся.</small>${btn('sypick', 'Оставить записи этого устройства', 'wide', 'data-v="mine"')}<small>Записи на GitHub и на других устройствах заменятся.</small>${btn('sypick', 'Объединить', 'wide', 'data-v="both"')}<small>Подходит, если устройства вели одни и те же счета. Если вы завели одинаковые счета отдельно на каждом, они задвоятся.</small></div>`;
+    }
+    if (Y && f.st !== 'key') return row('Состояние', '', { sub: esc(syState()) }) + row('Где лежит копия', '', { sub: esc(`github.com/${Y.repo}, зашифровано`) }) + note +
+      `<div class="acts">${btn('synow', 'Синхронизировать сейчас', 'pri')}${Y.err?.k === 'mix' ? btn('sylook', 'Выбрать, что оставить') : ''}${btn('sykey', 'Заменить ключ GitHub')}${btn('syoff', 'Отключить на этом устройстве')}</div>` +
+      `<p class="mut">Обмен идёт сам: при открытии, через несколько секунд после изменений и раз в две минуты, пока программа открыта. Одну и ту же трату записывайте только на одном устройстве: две разные записи останутся двумя.</p>` +
+      (NAT ? '<p class="mut">Если обмен что-то заменил или удалил, прежние записи лежат рядом с данными: <code>backups/before-sync.json</code>.</p>' : localStorage.getItem(SYOLD) ? `<div class="acts">${btn('syold', 'Скачать записи до последней замены')}</div>` : '');
+    const how = `<ol class="syo"><li><a href="${esc(SYLINK)}" target="_blank" rel="noopener noreferrer">Откройте GitHub</a> и войдите. Название и срок уже заполнены.</li><li>Repository access → <b>Only select repositories</b> → <b>${SYREPO}</b>.</li><li>Внизу <b>Generate token</b>, скопируйте ключ и вставьте сюда.</li></ol>`;
+    return (f.st === 'key' ? '' : `<p>Записи шифруются на этом устройстве и хранятся в вашем закрытом репозитории <b>${SYREPO}</b>. GitHub видит только зашифрованный файл.</p>`) + how + pw('Ключ GitHub', 'token', f) +
+      (f.st === 'key' ? '' : pw('Пароль для записей', 'pass', f, f.st === 'new' ? '' : 'Одинаковый на всех устройствах. Это не пароль от GitHub.') + (f.st === 'new' ? pw('Пароль ещё раз', 'pass2', f, 'Записей на GitHub ещё нет, поэтому это новый пароль. Сохраните его: восстановить нельзя.') : '')) +
+      `<label class="sw"><input type="checkbox" id="f-see" data-f="see" data-re ${f.see ? 'checked' : ''}><span>Показать</span></label>` + note + btn('sygo', f.busy ? 'Проверяю…' : f.st === 'key' ? 'Заменить ключ' : 'Подключить', 'pri wide');
+  }
+};
+async function syRun(f, fn) {            // действие формы с ожиданием и понятной ошибкой
+  if (f.busy) return; f.busy = true; f.msg = ''; renderSheet(); try { await fn(); } catch (e) { f.msg = e.message + (/[.!?]$/.test(e.message) ? '' : '.'); } f.busy = false; if (top()?.f === f) renderSheet();
+}
+Object.assign(A, {
+  sygo: () => { const f = top().f; return syRun(f, async () => {
+    if (hasDemo(S)) err('Сначала удалите пример: его числа не должны смешаться с вашими');
+    const token = f.token.trim(); if (!/^[A-Za-z0-9_]{20,255}$/.test(token)) err(token ? 'Это не похоже на ключ GitHub: он начинается с github_pat_' : 'Вставьте ключ GitHub');
+    if (f.st !== 'key' && f.pass.length < 10) err('Пароль: нужно не меньше 10 символов, например три-четыре слова');
+    if (f.st === 'new' && f.pass !== f.pass2) err(f.pass2 ? 'Пароли не совпадают' : 'Введите пароль ещё раз');
+    const u = await syGH(token, 'GET', '/user'), login = u.j?.login; if (!login) err('GitHub не назвал владельца ключа');
+    const repo = `${login}/${SYREPO}`, r = await syGH(token, 'GET', `/repos/${repo}`);
+    if (r.s !== 200) err(`Репозиторий ${SYREPO} не найден. Проверьте, что он создан и выбран в Repository access`);
+    if (r.j.private !== true) err(`Репозиторий ${SYREPO} открыт для всех. Сделайте его закрытым (Private), потом подключайте`);
+    if (f.st === 'key') { if (repo !== Y.repo) err('Это ключ от другого аккаунта GitHub'); Y.token = token; Y.err = null; sySave(); f.token = ''; f.st = ''; sync(true); return; }
+    const got = await syPull(token, repo); if (!got && f.st !== 'new') { f.st = 'new'; return; }
+    const salt = got ? got.h.salt : b64(crypto.getRandomValues(new Uint8Array(16))), it = got ? got.h.it : SYIT, key = await syDerive(f.pass, unb(salt), it), R = got ? (await syOpen(got.h, key)).S : null;
+    const none = x => isEmpty(x) && !x.list.length && !x.wishes.length;
+    Y = { v: 1, repo, token, key: b64(key), salt, it, base: null, pend: null, mod: {}, at: 0, err: null, dirty: false, pause: !!R && !none(R) && !none(S) }; f.token = f.pass = f.pass2 = ''; sySave();
+    if (Y.pause) { f.st = 'pick'; f.R = R; } else { f.st = ''; if (R) Y.base = none(S) ? fingers(normalize(S)) : fingers(R); await sync(true); }
+  }); },
+  sylook: () => { const f = top().f; return syRun(f, async () => { const got = await syPull(Y.token, Y.repo); if (!got) { Y.pause = false; Y.base = null; sySave(); f.st = ''; await sync(true); return; } f.R = (await syOpen(got.h, unb(Y.key))).S; Y.pause = true; sySave(); f.st = 'pick'; }); },
+  sypick: async d => {
+    const f = top().f, q = { cloud: ['Взять записи с GitHub?', `Сейчас на устройстве: ${sySum(S)}. Станет: ${sySum(f.R)}.`], mine: ['Оставить записи этого устройства?', `На GitHub и других устройствах вместо «${sySum(f.R)}» станет «${sySum(S)}».`], both: ['Объединить записи?', 'Счета и операции из двух мест сложатся. Проверьте потом, не появились ли два одинаковых счёта.'] }[d.v];
+    if (!await ask(q[0], q[1], d.v === 'both' ? 'Объединить' : 'Заменить')) return;
+    Y.base = d.v === 'cloud' ? fingers(normalize(S)) : d.v === 'mine' ? fingers(f.R) : null; Y.pend = null; Y.pause = false; Y.err = null; sySave(); f.st = ''; f.R = null; renderSheet(); return sync(true);
+  },
+  synow: () => sync(true), sykey: () => { top().f.st = 'key'; top().f.msg = ''; renderSheet(); }, syold: () => saveFile('finansy-do-zameny.json', localStorage.getItem(SYOLD), 'application/json'),
+  syoff: async () => { if (!await ask('Отключить синхронизацию здесь?', 'Записи останутся на этом устройстве и на GitHub, но обмениваться перестанут. Ключ GitHub с устройства удалится.', 'Отключить')) return; clearTimeout(syTimer); Y = null; sySave(); top().f.st = ''; top().f.R = null; render(); toast('Синхронизация отключена'); }
+});
+function syStart(t) {
+  if (!SYNCS) return; try { if (t) Y = JSON.parse(t); } catch { } if (Y && (!Y.key || !Y.token)) Y = null; if (Y) { Y.mod ||= {}; render(); sySoon(200); }
+  document.addEventListener('visibilitychange', () => { if (!Y) return; if (document.hidden) { if (Y.dirty) sync(); } else sySoon(200); });
+  addEventListener('online', () => sySoon(500)); addEventListener('focus', () => { if (Y && Date.now() - Y.at > 20000) sySoon(300); });
+  setInterval(() => { if (!document.hidden) sySoon(0); }, 120000);
+}
+
 
 /* --- запуск; черновик формы возвращается после обновления страницы --- */
 function start(d) {
@@ -1775,8 +2039,8 @@ function start(d) {
   render(); try { navigator.storage?.persist?.().catch(() => { }); } catch { }
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ tab: U.tab, sheets: JSON.parse(JSON.stringify(U.sheets.filter(s => s.n !== 'text'))) }));
-if (NAT) nat({ op: 'load' }).then(x => { NAT.data = x.data; NAT.path = x.path; start({}); if (x.err) { saveErr = x.err; render(); } });
-else hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+if (NAT) nat({ op: 'load' }).then(x => { NAT.data = x.data; NAT.path = x.path; start({}); if (x.err) { saveErr = x.err; render(); } if (!window.finPhone) return nat({ op: 'syncget' }).then(y => syStart(y.data)); });
+else { hot?.ready ? hot.ready(start) : start(hot?.data ?? {}); let t = null; try { t = localStorage.getItem(SYKEY); } catch { } syStart(t); }
 if (PHONE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); askInstall = e; render(); }); addEventListener('appinstalled', () => { askInstall = null; render(); });
 A.install = async () => { const e = askInstall; askInstall = null; await e?.prompt(); render(); };
