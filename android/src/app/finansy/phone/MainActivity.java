@@ -275,7 +275,7 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                int bg = Color.parseColor(dark ? "#121817" : "#ffffff");
+                int bg = Color.parseColor(dark ? "#151310" : "#ffffff");
                 web.setBackgroundColor(bg);
                 getWindow().setStatusBarColor(bg);
                 getWindow().setNavigationBarColor(bg);
