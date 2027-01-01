@@ -37,11 +37,15 @@ import java.util.Locale;
 
 /**
  * Окно с той же программой, что на телефоне и ноутбуке (assets/index.html).
- * Записи хранит Store в закрытой папке приложения. В сеть выходит только fetchRates().
+ * Записи хранит Store в закрытой папке приложения. В сеть выходят только
+ * fetchRates() и, если включена синхронизация, github() — за зашифрованным файлом.
  */
 public class MainActivity extends Activity {
     private static final String BASE = "https://finansy.invalid/";
     private static final String NBU = "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json";
+    /** Только эти адреса: имя владельца, закрытый репозиторий и один зашифрованный файл в нём. */
+    private static final String GH_PATHS = "/user|/repos/[A-Za-z0-9_.-]+/finansy-dannye(/contents/zapisi\\.fin|/git/blobs/[0-9a-f]{40,64})?";
+    static String api = "https://api.github.com";
     private static final int PICK = 1, EXPORT = 2;
 
     private WebView web;
@@ -207,6 +211,56 @@ public class MainActivity extends Activity {
         }.start();
     }
 
+    private void github(final int id, JSONObject m) throws JSONException, IOException {
+        final String method = m.getString("method"), path = m.getString("path"), token = m.getString("token");
+        final String body = m.isNull("body") ? null : m.getString("body");
+        if (!(method.equals("GET") || method.equals("PUT")) || !path.matches(GH_PATHS)) throw new IOException("адрес не разрешён");
+        new Thread() {
+            @Override
+            public void run() {
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(api + path).openConnection();
+                    c.setInstanceFollowRedirects(false);   // ключ не должен уйти на другой адрес
+                    c.setUseCaches(false);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(25000);
+                    c.setRequestMethod(method);
+                    c.setRequestProperty("Authorization", "Bearer " + token);
+                    c.setRequestProperty("Accept", "application/vnd.github+json");
+                    c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+                    c.setRequestProperty("User-Agent", "finansy");
+                    if (body != null) {
+                        byte[] b = body.getBytes(Store.UTF8);
+                        c.setDoOutput(true);
+                        c.setRequestProperty("Content-Type", "application/json");
+                        OutputStream out = c.getOutputStream();
+                        try {
+                            out.write(b);
+                        } finally {
+                            out.close();
+                        }
+                    }
+                    int s = c.getResponseCode();
+                    InputStream in = s >= 400 ? c.getErrorStream() : c.getInputStream();
+                    String t = "";
+                    if (in != null) {
+                        try {
+                            t = Store.readAll(in, 100 << 20);
+                        } finally {
+                            in.close();
+                        }
+                    }
+                    reply(id, new JSONObject().put("s", s).put("t", t).toString());
+                } catch (Exception e) {
+                    reply(id, json("err", "Нет связи с GitHub. Проверьте интернет и разрешение «Сеть» у приложения"));
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+            }
+        }.start();
+    }
+
     private void reply(final int id, final String s) {
         runOnUiThread(new Runnable() {
             @Override
@@ -277,6 +331,19 @@ public class MainActivity extends Activity {
                             ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Список", text));
                         }
                     });
+                } else if (op.equals("syncget")) {
+                    String t = store.syncGet();
+                    return json("data", t == null ? JSONObject.NULL : t);
+                } else if (op.equals("syncset")) {
+                    store.syncSet(m.isNull("data") ? null : m.getString("data"));
+                } else if (op.equals("before")) {
+                    store.keepBefore();
+                } else if (op.equals("beforeget")) {
+                    String t = store.before();
+                    return json("text", t == null ? JSONObject.NULL : t);
+                } else if (op.equals("gh")) {
+                    github(id, m);
+                    return "";
                 } else if (op.equals("nbu")) {
                     fetchRates(id);
                     return "";

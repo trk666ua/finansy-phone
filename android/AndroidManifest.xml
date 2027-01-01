@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.finansy.phone">
-    <!-- интернет нужен только для кнопки «Загрузить курс НБУ» -->
+    <!-- интернет: кнопка «Загрузить курс НБУ» и синхронизация, если вы её включили -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="@string/app" android:icon="@mipmap/ic_launcher" android:theme="@style/App"
         android:allowBackup="false" android:supportsRtl="false" android:hardwareAccelerated="true">

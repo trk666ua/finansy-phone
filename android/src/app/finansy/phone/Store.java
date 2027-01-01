@@ -57,6 +57,32 @@ final class Store {
         return read(new File(copies, "data-" + day + ".json"));
     }
 
+    /** Ключ доступа к GitHub и отметки обмена. Закрытая папка приложения, другим программам не видна. */
+    synchronized String syncGet() throws IOException {
+        File f = new File(dir, "sync.json");
+        return f.exists() ? read(f) : null;
+    }
+
+    synchronized void syncSet(String text) throws IOException {
+        File f = new File(dir, "sync.json");
+        if (text == null) {
+            if (f.exists() && !f.delete()) throw new IOException("не удалось удалить ключ");
+            return;
+        }
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("нет места или доступа");
+        write(f, text);
+    }
+
+    /** Записи перед тем, как обмен что-то заменит или удалит. */
+    synchronized void keepBefore() throws IOException {
+        if (data.exists()) write(new File(dir, "before-sync.json"), read(data));
+    }
+
+    synchronized String before() throws IOException {
+        File f = new File(dir, "before-sync.json");
+        return f.exists() ? read(f) : null;
+    }
+
     synchronized void keepBroken(String stamp) throws IOException {
         if (data.exists()) write(new File(dir, "broken-" + stamp + ".json"), read(data));
     }
